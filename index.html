@@ -783,16 +783,22 @@ function exportText() {
   L.push('');
   L.push(`---------- 明細（${S.done.length}件）`);
   const uns = syncUrl ? unsentIds() : new Set();
-  S.done.slice().reverse().forEach(d => {
-    L.push(`${hm(d.at)} ${san(d.name) || '(名前なし)'} ${mName(d.method)} ${yen(d.total)}${uns.has(d.id) ? ' ※未バックアップ' : ''}`);
-    L.push('  ' + d.lines.map(l => `${l.name}×${l.qty} ${yen(l.price * l.qty)}`).join(' / '));
+  // 1件ずつ：見出し → 頼んだもの（1品1行）→ 合計、のあと空行
+  S.done.slice().reverse().forEach((d, k) => {
+    L.push('');
+    L.push(`【${k + 1}】${hm(d.at)}　${san(d.name) || '(名前なし)'}`);
+    d.lines.forEach(l => L.push(`${l.name}×${l.qty}　${en(l.price * l.qty)}`));
+    L.push(`合計　${en(d.total)}（${mName(d.method)}）${uns.has(d.id) ? '　※未バックアップ' : ''}`);
   });
   if (open) {
+    L.push('');
     L.push('---------- 未会計');
     for (let i = 1; i <= CFG.seats; i++) {
       const s = S.seats[i]; if (!s.lines.length) continue;
-      L.push(`No.${i} ${san(s.name) || '(名前なし)'} ${yen(seatTotal(i))}`);
-      L.push('  ' + s.lines.map(l => `${l.name}×${l.qty} ${yen(l.price * l.qty)}`).join(' / '));
+      L.push('');
+      L.push(`No.${i}　${san(s.name) || '(名前なし)'}`);
+      s.lines.forEach(l => L.push(`${l.name}×${l.qty}　${en(l.price * l.qty)}`));
+      L.push(`合計　${en(seatTotal(i))}（未会計）`);
     }
   }
   return L.join('\n');
