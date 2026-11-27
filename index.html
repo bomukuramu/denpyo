@@ -1025,7 +1025,19 @@ window.addEventListener('storage', e => {
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (_) {}
 
 // オフライン起動用（https で公開したときだけ有効。ファイル直開きでは何もしない）
-try { if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (_) {}
+try {
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(r => { try { r.update(); } catch (_) {} }).catch(() => {});
+    // 新しい版の仕組みに切り替わったら、1回だけ自動で読み直す（入力中・画面表示中は避ける）
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (reloaded) return; reloaded = true;
+      const safe = () => !$('#modal').classList.contains('show') && document.activeElement !== $('#guest');
+      const go = () => { if (safe()) location.reload(); else setTimeout(go, 3000); };
+      setTimeout(go, 500);
+    });
+  }
+} catch (_) {}
 
 renderMenu();
 render();
