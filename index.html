@@ -549,7 +549,7 @@ function nextExtra() {
 function addSlot() { const n = nextExtra(); if (!n) return; S.cur = n; say(`No.${n} を追加しました`); commit(); }
 function go(n) {
   if (n < 1 || n > CFG.seats || n === S.cur) return;
-  S.cur = n; say(''); commit();
+  S.cur = n; say(`No.${n}${S.seats[n].name ? '　' + san(S.seats[n].name) : ''} に切り替え`, true); commit();
 }
 function logEv(n, txt) {
   const st = S.seats[n]; if (!Array.isArray(st.log)) st.log = [];
@@ -759,6 +759,7 @@ function openFree() {
 const guest = $('#guest');
 guest.addEventListener('input', () => {
   const n = +guest.dataset.seat || S.cur;
+  if (!S.seats[n].lines.length && !S.seats[n].name) S.seats[n].log = [];   // 空の伝票に名前を入れたら、新しいお客さんとして記録を始める
   S.seats[n].name = guest.value.slice(0, 30);
   if (save()) scheduleOpenSync();
   // タブの名前だけ更新（入力中のカーソルを乱さない）
@@ -873,7 +874,10 @@ async function post(body) {
   const t = setTimeout(() => { if (ctl) ctl.abort(); }, 15000);
   try {
     const r = await fetch(syncUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body), redirect: 'follow', signal: ctl ? ctl.signal : undefined });
-    const j = await r.json();
+    // 返事が届いたのに読めない（エラー画面・500など）は「受け取り側の失敗」として数える（電波の問題とは分ける）
+    let j = null;
+    try { j = await r.json(); } catch (_) { const er = new Error(`受け取り側でエラー（${r.status}）`); er.server = true; throw er; }
+    if (!r.ok && !(j && j.ok)) { const er = new Error(`受け取り側でエラー（${r.status}）`); er.server = true; throw er; }
     if (!j || !j.ok) { const er = new Error((j && j.error) || '受け取り側でエラー'); er.server = true; throw er; }
   } finally { clearTimeout(t); }
 }
@@ -899,7 +903,7 @@ async function flush() {
     }
     if (openDirty) { openDirty = false; await post(openSnapshot()); lastOk = Date.now(); lastErr = ''; }
   } catch (e) {
-    lastErr = navigator.onLine === false ? '圏外' : '送信できませんでした';
+    lastErr = e && e.server ? 'シート側でエラー' : (navigator.onLine === false ? '圏外' : '送信できませんでした');
   } finally { syncing = false; syncStatus(); }
 }
 function syncStatus() {
@@ -909,7 +913,7 @@ function syncStatus() {
   const n = outbox.length;
   const stk = stuck.length ? `／要確認 ${stuck.length}件（控えテキストに「未バックアップ」と印が付きます。自動で再送します）` : '';
   if (stk) { el.classList.add('ng'); el.textContent = (n ? `未送信 ${n}件` : '送信済み') + stk; return; }
-  if (n) { el.classList.add(lastErr ? 'ng' : 'wait'); el.textContent = `未送信 ${n}件${lastErr ? '（' + lastErr + '・電波が戻ったら自動で再送）' : '（送信中）'}`; return; }
+  if (n) { el.classList.add(lastErr ? 'ng' : 'wait'); el.textContent = `未送信 ${n}件${lastErr ? '（' + lastErr + (lastErr === 'シート側でエラー' ? '・自動で再送します。続く場合はスプレッドシートを確認' : '・電波が戻ったら自動で再送') + '）' : '（送信中）'}`; return; }
   if (lastErr) { el.classList.add('ng'); el.textContent = `${lastErr}（あとで自動で再送します）`; return; }
   el.classList.add('ok'); el.textContent = lastOk ? `送信済み（最終 ${hm(lastOk)}）` : '設定済み';
 }
@@ -932,7 +936,7 @@ function openSync() {
           try { localStorage.setItem(SYNC_KEY, JSON.stringify({ url: u })); } catch (_) {}
           msg.style.color = 'var(--cash)'; msg.textContent = 'つながりました。今日の会計済みもまとめて送ります';
           // 設定前の会計済みも送っておく（同じ会計は二重に書かれない）
-          S.done.slice().reverse().forEach(rec => queueSync({ type: 'paid', rec }));
+          S.done.slice().reverse().forEach(rec => queueSync({ type: 'paid', rec: Object.assign({}, rec, { log: undefined }) }));
           openDirty = true; flush();
         } catch (e) {
           syncUrl = prev;

@@ -1,8 +1,8 @@
 // バー伝票：オフライン起動用（v3）
-// 開くたびに、まずネットから最新版を取りに行く（4秒待っても来なければ保存済みの版を表示）
+// 開くたびに、まずネットから最新版を取りに行く（2秒待っても来なければ保存済みの版を表示）
 // 圏外のときは保存済みの版で起動する
 // ※ 伝票データ（localStorage）には一切触れません
-const CACHE = 'bar-denpyo-v3';
+const CACHE = 'bar-denpyo-v4';
 const ASSETS = ['./', './index.html'];
 
 self.addEventListener('install', e => {
@@ -31,7 +31,7 @@ self.addEventListener('fetch', e => {
       // ネット優先。遅い・つながらないときは保存済みの版
       return await Promise.race([
         fromNet,
-        new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000)),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 2000)),
       ]);
     } catch (_) {
       const hit = await fallback();
