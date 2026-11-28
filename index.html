@@ -228,6 +228,9 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
 .guest #guest::placeholder{font-size:17px;font-weight:400;color:#6d6a64}
 .box.billbox{background:#fff;color:#111;max-width:560px;height:100%;max-height:100vh;border-radius:0;display:flex;flex-direction:column;padding-top:calc(18px + env(safe-area-inset-top))}
 .bill-in{display:flex;flex-direction:column;height:100%}
+.blang{display:flex;gap:8px;justify-content:center;margin-bottom:10px}
+.blang button{min-width:110px;min-height:44px;background:#eee;color:#555;border-color:#ccc;font-size:16px;font-weight:700}
+.blang button.on{background:#111;color:#fff;border-color:#111}
 .bh{font-size:34px;font-weight:800;text-align:center;letter-spacing:.5px}
 .bm{text-align:center;color:#555;font-size:16px;margin:4px 0 14px}
 .bl{flex:1;overflow-y:auto;border-top:2px solid #111;border-bottom:2px solid #111}
@@ -246,6 +249,15 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:10;display:none;align-items:flex-end;justify-content:center}
 .modal.show{display:flex}
 .box{background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:560px;padding:18px 14px calc(18px + env(safe-area-inset-bottom))}
+.chg{margin:10px 0 2px;padding:10px 12px;border-radius:12px;font-size:20px;font-weight:800;text-align:center;display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap}
+.chg b{font-size:30px}
+.chg.ok{background:#16304f;border:2px solid #3d6ea8;color:#fff}
+.chg.free{background:#2a2a33;border:2px solid var(--line);color:var(--text);font-size:18px}
+.chg.warn{background:#5a1f1c;border:2px solid #e5484d;color:#fff;flex-direction:column}
+.chg button{min-height:44px;font-size:15px;padding:0 12px}
+.chgb{display:grid;grid-template-columns:1fr 1fr;gap:6px;width:100%}
+.chgb button{font-size:15px;padding:0 4px;line-height:1.2;white-space:nowrap}
+.chgb button:first-child{grid-column:1/-1;background:var(--accent);color:#111;border:0;font-weight:800;font-size:17px;min-height:48px}
 .box .payno{text-align:center;color:var(--accent);font-size:22px;font-weight:800;line-height:1.1}
 .box .payno b{font-size:52px}
 .box .payno span{display:block;font-size:20px;color:var(--text);margin-top:2px}
@@ -281,7 +293,7 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
   <div id="lines" class="lines"></div>
   <div class="acts">
     <button class="hist" data-a="hist">🕘 履歴</button>
-    <button class="hist bill" data-a="bill">🧾 英語の明細</button>
+    <button class="hist bill" data-a="bill">🧾 明細を見せる</button>
     <button class="reset" data-a="clear">伝票を空にする</button>
   </div>
 </div>
@@ -388,7 +400,7 @@ function normalize(o) {
   if (!o || typeof o !== 'object' || !o.seats || typeof o.seats !== 'object' || !Array.isArray(o.done)) throw new Error('bad');
   for (let i = 1; i <= CFG.seats; i++) {
     const st = o.seats[i] && typeof o.seats[i] === 'object' ? o.seats[i] : {};
-    o.seats[i] = { lines: cleanLines(st.lines), name: typeof st.name === 'string' ? st.name.slice(0, 30) : '', log: cleanLog(st.log) };
+    o.seats[i] = { lines: cleanLines(st.lines), name: typeof st.name === 'string' ? st.name.slice(0, 30) : '', log: cleanLog(st.log), noCharge: typeof st.noCharge === 'string' ? st.noCharge.slice(0, 20) : '' };
   }
   // 会計済みは1件も捨てずに形だけ整える（壊れた件でも金額は残す）
   o.done = o.done.filter(d => d && typeof d === 'object').map(d => {
@@ -523,7 +535,7 @@ function render() {
         `<div class="ops"><button data-a="swap" data-id="${esc(d.id)}">支払方法を変更</button>` +
         `<button data-a="undo" data-id="${esc(d.id)}">伝票に戻す</button>` +
         `<button data-a="dhist" data-id="${esc(d.id)}">履歴</button>` +
-        `<button data-a="dbill" data-id="${esc(d.id)}">英語明細</button></div></div>`).join('')
+        `<button data-a="dbill" data-id="${esc(d.id)}">明細</button></div></div>`).join('')
     : '<div class="empty">まだありません</div>';
 
   let cash = 0, pp = 0, cn = 0, pn = 0, open = 0;
@@ -657,14 +669,35 @@ function del(i) {
   if (l.qty >= 2) ask(`No.${n} の「${esc(l.name)} ×${l.qty}」を削除しますか？`, '削除する', doIt, { danger: true });
   else doIt();
 }
+const CHARGE = 'チャージ';
 function openPay() {
-  const n = S.cur, ls = S.seats[n].lines, t = sumLines(ls);
+  const n = S.cur, st = S.seats[n], ls = st.lines, t = sumLines(ls);
   if (!t) return;
+  // チャージの数をいつも大きく出す。0のときは「付ける」か「不要の理由」を選ぶまで会計できない
+  const cq = ls.filter(l => l.name === CHARGE).reduce((a, l) => a + l.qty, 0);
+  const need = cq === 0 && !st.noCharge;
+  const chargeBox = cq > 0
+    ? `<div class="chg ok">チャージは <b>${cq}</b> です<button data-m="cplus">＋1</button></div>`
+    : st.noCharge
+      ? `<div class="chg free">チャージなし（${esc(st.noCharge)}）<button data-m="cadd">付ける</button></div>`
+      : `<div class="chg warn">⚠ チャージが付いていません` +
+        `<div class="chgb"><button data-m="cadd">チャージを付ける</button><button data-m="nc1">不要（再来店）</button><button data-m="nc2">不要（店員さん）</button></div></div>`;
+  const addCharge = () => {
+    const m = CFG.menu.find(x => x.name === CHARGE); if (!m) return;
+    let l = st.lines.find(x => x.name === m.name && x.price === m.price);
+    if (l) l.qty++; else { l = { name: m.name, price: m.price, qty: 1 }; st.lines.unshift(l); }
+    l.at = Date.now(); st.noCharge = ''; logEv(n, `${CHARGE} +1（計${l.qty}）※会計画面で`);
+    commit(); openPay();
+  };
+  const noCharge = why => () => { st.noCharge = why; logEv(n, `チャージなし：${why}`); commit(); openPay(); };
   modal(
-    `<div class="payno">No.<b>${n}</b>${S.seats[n].name ? `<span>${esc(san(S.seats[n].name))}</span>` : ''}</div><div class="ttl">のお会計</div><div class="big">${yen(t)}</div><div class="brk">${brief(ls)}</div>` +
-    `<div class="btns two mt"><button class="b-pp" data-m="pp">PayPay</button><button class="b-cash" data-m="cash">現金</button></div>` +
+    `<div class="payno">No.<b>${n}</b>${st.name ? `<span>${esc(san(st.name))}</span>` : ''}</div><div class="ttl">のお会計</div>` +
+    chargeBox +
+    `<div class="big">${yen(t)}</div><div class="brk">${brief(ls)}</div>` +
+    `<div class="btns two mt"><button class="b-pp" data-m="pp"${need ? ' disabled' : ''}>PayPay</button><button class="b-cash" data-m="cash"${need ? ' disabled' : ''}>現金</button></div>` +
     `<div class="btns mt"><button class="b-x" data-m="x">戻る（会計しない）</button></div>`,
-    { pp: () => pay(n, 'paypay', t), cash: () => pay(n, 'cash', t), x: closeModal });
+    { pp: () => pay(n, 'paypay', t), cash: () => pay(n, 'cash', t), x: closeModal,
+      cadd: addCharge, cplus: addCharge, nc1: noCharge('再来店'), nc2: noCharge('店員さん') });
 }
 function pay(n, method, expected) {
   closeModal();
@@ -675,7 +708,7 @@ function pay(n, method, expected) {
   logEv(n, `会計 ${yen(total)}（${mName(method)}）`);
   const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), seat: n, name: S.seats[n].name || '', lines, total, method, at: Date.now(), log: S.seats[n].log.slice() };
   S.done.unshift(rec);
-  S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = [];
+  S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = []; S.seats[n].noCharge = '';
   say(`No.${n}　会計済み ${yen(total)}（${mName(method)}）`, true);
   buzz();
   if (commit()) queueSync({ type: 'paid', rec: Object.assign({}, rec, { log: undefined }) });
@@ -687,7 +720,7 @@ function clearSeat() {
     say(`No.${n}　すでに空です`); render(); return;
   }
   ask(`No.${n} に <b>未会計 ${yen(t)}</b> が残っています。<br>会計せずに伝票を空にしますか？<br><small>（お会計なら「会計」ボタンを使ってください）</small>`,
-      '空にする', () => { S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = []; say(`No.${n}　伝票を空にしました`, false, 'minus'); commit(); }, { danger: true });
+      '空にする', () => { S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = []; S.seats[n].noCharge = ''; say(`No.${n}　伝票を空にしました`, false, 'minus'); commit(); }, { danger: true });
 }
 function findDone(id) { return S.done.findIndex(d => d.id === id); }
 function swapMethod(id) {
@@ -705,18 +738,29 @@ function firstEmpty() {
 }
 // お客さんに見せる英語の明細（全画面・白地）
 function enName(n) { const m = CFG.menu.find(x => x.name === n); return (m && m.en) || ''; }
-function showBill(no, lines, total, at, method) {
-  const rows = lines.map(l => {
+let billLang = 'en';   // 最後に選んだ言語を覚えておく
+function showBill(no, lines, total, at, method, lang) {
+  if (lang) billLang = lang;
+  const ja = billLang === 'ja';
+  const sorted = lines.filter(l => l.name === 'チャージ').concat(lines.filter(l => l.name !== 'チャージ'));
+  const rows = sorted.map(l => {
     const en = enName(l.name);
-    return `<div class="br"><div class="bn"><b>${esc(en || l.name)}</b>${en ? `<small>${esc(l.name)}</small>` : ''}` +
-      (l.name === 'チャージ' ? `<small class="note">Seating fee per person</small>` : '') +
-      `</div><div class="bq">×${l.qty}</div><div class="bp">¥${(l.price * l.qty).toLocaleString('en-US')}</div></div>`;
+    const main = ja ? l.name : (en || l.name);
+    const sub = !ja && en ? `<small>${esc(l.name)}</small>` : '';
+    const note = l.name === 'チャージ' ? `<small class="note">${ja ? 'お一人様の席料' : 'Seating fee per person'}</small>` : '';
+    return `<div class="br"><div class="bn"><b>${esc(main)}</b>${sub}${note}</div>` +
+      `<div class="bq">×${l.qty}</div><div class="bp">¥${(l.price * l.qty).toLocaleString('en-US')}</div></div>`;
   }).join('');
-  modal(`<div class="bill-in"><div class="bh">Your Bill</div>` +
-    `<div class="bm">No.${no}　${hm(at)}${method ? `　Paid by ${method === 'cash' ? 'Cash' : 'PayPay'}` : ''}</div>` +
+  const paid = method ? (ja ? `　お支払い：${method === 'cash' ? '現金' : 'PayPay'}` : `　Paid by ${method === 'cash' ? 'Cash' : 'PayPay'}`) : '';
+  const again = l => () => showBill(no, lines, total, at, method, l);
+  modal(`<div class="bill-in">` +
+    `<div class="blang"><button class="${ja ? '' : 'on'}" data-m="en">English</button><button class="${ja ? 'on' : ''}" data-m="ja">日本語</button></div>` +
+    `<div class="bh">${ja ? 'お会計明細' : 'Your Bill'}</div>` +
+    `<div class="bm">No.${no}　${hm(at)}${paid}</div>` +
     `<div class="bl">${rows}</div>` +
-    `<div class="bt"><span>TOTAL</span><b>¥${total.toLocaleString('en-US')}</b></div>` +
-    `<div class="btns mt"><button class="b-x" data-m="x">閉じる / Close</button></div></div>`, { x: closeModal });
+    `<div class="bt"><span>${ja ? '合計' : 'TOTAL'}</span><b>¥${total.toLocaleString('en-US')}</b></div>` +
+    `<div class="btns mt"><button class="b-x" data-m="x">${ja ? '閉じる' : '閉じる / Close'}</button></div></div>`,
+    { x: closeModal, en: again('en'), ja: again('ja') });
   $('#box').classList.add('billbox');
 }
 function showLog(title, log) {
