@@ -306,6 +306,7 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
 <div class="export"><button data-a="export">📋 本日の会計をテキストで控える（コピー／共有）</button></div>
 <div class="sync"><button data-a="syncset">☁ バックアップ（スプレッドシート）</button><div id="syncStat" class="syncstat">未設定</div></div>
 
+<div class="export"><button id="prevBtn" data-a="prev" style="display:none">↩ 消したデータを見る（直前の1回分）</button></div>
 <div class="danger"><button data-a="wipe">全リセット（営業終了後に・2段階確認）</button></div>
 
 <footer class="foot">
@@ -378,9 +379,22 @@ function firstSaleAt() { return S.done.length ? Math.min(...S.done.map(d => d.at
 // 前の営業の会計が残ったまま（全リセット忘れ）なら、上に注意を出す
 function dayCheck() {
   const el = $('#dayWarn'); if (!el) return;
-  const old = S.done.length && bizDay(firstSaleAt()) !== bizDay(Date.now());
-  el.classList.toggle('show', !!old);
-  if (old) el.textContent = `⚠ 前の営業（${bizDay(firstSaleAt())}）の会計が ${S.done.length}件 残っています。控えを取って「全リセット」してから始めてください`;
+  const today = bizDay(Date.now());
+  const oldDone = S.done.length && bizDay(firstSaleAt()) !== today;
+  // 未会計の伝票も、付けた時刻が前の営業日なら注意する
+  let oldOpen = 0, oldOpenAt = 0;
+  for (let i = 1; i <= CFG.seats; i++) {
+    const ats = S.seats[i].lines.map(l => l.at).filter(t => t > 0);
+    if (ats.length && bizDay(Math.min(...ats)) !== today) { oldOpen++; const t = Math.min(...ats); if (!oldOpenAt || t < oldOpenAt) oldOpenAt = t; }
+  }
+  const show = !!(oldDone || oldOpen);
+  el.classList.toggle('show', show);
+  if (!show) return;
+  const parts = [];
+  if (oldDone) parts.push(`会計が ${S.done.length}件`);
+  if (oldOpen) parts.push(`未会計の伝票が ${oldOpen}枚`);
+  const day = oldDone ? bizDay(firstSaleAt()) : bizDay(oldOpenAt);
+  el.textContent = `⚠ 前の営業（${day}）の${parts.join('と')} 残っています。控えを取って「全リセット」してから始めてください`;
 }
 function sumLines(ls) { return ls.reduce((a, l) => a + l.price * l.qty, 0); }
 function fresh() {
@@ -410,6 +424,7 @@ function normalize(o) {
       seat: num(d.seat), name: typeof d.name === 'string' ? d.name.slice(0, 30) : '',
       lines, total: d.total != null ? num(d.total) : sumLines(lines),
       method: d.method === 'paypay' ? 'paypay' : 'cash', at: num(d.at) || Date.now(), log: cleanLog(d.log),
+      noCharge: typeof d.noCharge === 'string' ? d.noCharge.slice(0, 20) : '',
     };
   });
   o.cur = num(o.cur); if (!(o.cur >= 1 && o.cur <= CFG.seats)) o.cur = 1;
@@ -636,9 +651,13 @@ function logEv(n, txt) {
   st.log.push({ t: Date.now(), s: txt }); if (st.log.length > 300) st.log.splice(0, st.log.length - 300);
 }
 // 空の伝票に新しく付け始めるときは、前のお客さんの記録を持ち越さない
-function freshIfEmpty(n) { const st = S.seats[n]; if (!st.lines.length && !st.name) st.log = []; }
+function freshIfEmpty(n) { const st = S.seats[n]; if (!st.lines.length) { st.noCharge = ''; if (!st.name) st.log = []; } }
+// 同じボタンが一瞬で2回反応したとき（250ミリ秒以内）は、2回目を捨てる
+let lastAddKey = '', lastAddAt = 0;
+function tooFast(key) { const now = Date.now(); if (key === lastAddKey && now - lastAddAt < 250) return true; lastAddKey = key; lastAddAt = now; return false; }
 function add(i) {
   const m = CFG.menu[i]; if (!m) return;
+  if (tooFast('add' + i)) return;
   freshIfEmpty(S.cur);
   const ls = S.seats[S.cur].lines;
   let l = ls.find(x => x.name === m.name && x.price === m.price);
@@ -649,6 +668,7 @@ function add(i) {
 }
 function inc(i) {
   const l = S.seats[S.cur].lines[i]; if (!l) return;
+  if (tooFast('inc' + i)) return;
   l.qty++; l.at = Date.now(); logEv(S.cur, `${l.name} +1（計${l.qty}）`);
   say(`No.${S.cur}　${l.name} +1（計${l.qty}）`, true);
   buzz(); commit();
@@ -707,6 +727,7 @@ function pay(n, method, expected) {
   const total = sumLines(lines);
   logEv(n, `会計 ${yen(total)}（${mName(method)}）`);
   const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), seat: n, name: S.seats[n].name || '', lines, total, method, at: Date.now(), log: S.seats[n].log.slice() };
+  if (S.seats[n].noCharge && !lines.some(l => l.name === CHARGE)) rec.noCharge = S.seats[n].noCharge;
   S.done.unshift(rec);
   S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = []; S.seats[n].noCharge = '';
   say(`No.${n}　会計済み ${yen(total)}（${mName(method)}）`, true);
@@ -720,7 +741,7 @@ function clearSeat() {
     say(`No.${n}　すでに空です`); render(); return;
   }
   ask(`No.${n} に <b>未会計 ${yen(t)}</b> が残っています。<br>会計せずに伝票を空にしますか？<br><small>（お会計なら「会計」ボタンを使ってください）</small>`,
-      '空にする', () => { S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = []; S.seats[n].noCharge = ''; say(`No.${n}　伝票を空にしました`, false, 'minus'); commit(); }, { danger: true });
+      '空にする', () => { keepPrev('-cleared', { savedAt: Date.now(), seat: n, name: S.seats[n].name, lines: S.seats[n].lines.slice(), log: S.seats[n].log.slice() }); S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = []; S.seats[n].noCharge = ''; say(`No.${n}　伝票を空にしました`, false, 'minus'); commit(); }, { danger: true });
 }
 function findDone(id) { return S.done.findIndex(d => d.id === id); }
 function swapMethod(id) {
@@ -782,10 +803,39 @@ function undoDone(id) {
     const rec = S.done.splice(k, 1)[0];
     S.seats[n].lines = rec.lines.map(r => ({ name: r.name, price: r.price, qty: r.qty, at: r.at || 0 }));
     S.seats[n].name = rec.name || '';
+    S.seats[n].noCharge = rec.noCharge || '';
     S.seats[n].log = (rec.log || []).slice(); logEv(n, `会計を取り消して No.${n} に戻した（${hm(rec.at)}の会計）`);
     S.cur = n; say(`No.${n}　会計を取り消して戻しました`);
     if (commit()) queueSync({ type: 'undo', rec: { id: rec.id } });
     window.scrollTo(0, 0);
+  });
+}
+// 消す直前の状態を1回分だけ取っておく（全リセット・伝票を空にする）
+function keepPrev(suffix, obj) { try { localStorage.setItem(KEY + suffix, JSON.stringify(obj)); } catch (_) {} prevBtn(); }
+function readPrev(suffix) { try { const o = JSON.parse(localStorage.getItem(KEY + suffix) || 'null'); return o && typeof o === 'object' ? o : null; } catch (_) { return null; } }
+function prevBtn() { const b = $('#prevBtn'); if (b) b.style.display = readPrev('-prev') || readPrev('-cleared') ? '' : 'none'; }
+function openPrev() {
+  const P = readPrev('-prev'), C = readPrev('-cleared');
+  const hs = [];
+  if (P) hs.push(`<button class="b-ok" data-m="pv">前回の全リセット前（${bizDay(P.savedAt || 0)} ${hm(P.savedAt || 0)}）の控え</button>`);
+  if (C && Array.isArray(C.lines) && C.lines.length) hs.push(`<button class="b-ok" data-m="cl">直前に空にした伝票を戻す<br><small>${hm(C.savedAt || 0)} No.${num(C.seat)}${C.name ? '・' + esc(san(C.name)) : ''}　${yen(sumLines(cleanLines(C.lines)))}</small></button>`);
+  if (!hs.length) { say('取っておいたデータはありません'); return; }
+  modal(`<div class="ttl">消したデータ</div><div class="msg"><small>全リセットと「伝票を空にする」は、直前の1回分だけ取ってあります</small></div>` +
+    `<div class="btns">${hs.join('')}</div><div class="btns mt"><button class="b-x" data-m="x">閉じる</button></div>`, {
+    x: closeModal,
+    pv: () => {
+      let X; try { X = normalize(JSON.parse(JSON.stringify(P))); X.savedAt = P.savedAt; } catch (_) { say('読み込めませんでした', false, 'overlay'); return; }
+      openExport(X, '全リセット前の会計（控え）');
+    },
+    cl: () => {
+      const to = firstEmpty();
+      if (!to) { closeModal(); say(`空いている伝票がありません（${CFG.seats}枚すべて使用中）`, false, 'overlay'); return; }
+      closeModal();
+      S.seats[to].lines = cleanLines(C.lines); S.seats[to].name = typeof C.name === 'string' ? C.name.slice(0, 30) : '';
+      S.seats[to].log = cleanLog(C.log); logEv(to, `空にした伝票を No.${to} に戻した`);
+      try { localStorage.removeItem(KEY + '-cleared'); } catch (_) {}
+      S.cur = to; say(`No.${to}　空にした伝票を戻しました`, true); commit(); prevBtn(); window.scrollTo(0, 0);
+    },
   });
 }
 function wipe() {
@@ -804,6 +854,7 @@ function wipe() {
             stuckRetried = 0; retryStuck();   // 脇に置いた会計があれば、締めの前にもう一度送る
             queueSync({ type: 'close', rec: { id: 'close-' + Date.now().toString(36), firstAt: firstSaleAt(), count: S.done.length, total: cash + pp, cash, paypay: pp } });
           }
+          keepPrev('-prev', Object.assign({}, S, { savedAt: Date.now() }));
           { const r = S.rev; S = fresh(); S.rev = r; syncStatus(); if (noSave) { try { localStorage.removeItem(KEY); } catch (_) {} noSave = false; loadProblem = ''; S.rev = 0; } } say('全リセットしました'); commit(); window.scrollTo(0, 0);
         }, { danger: true, reverse: true, delay: 900 });
       }, { danger: true });
@@ -889,7 +940,7 @@ guest.addEventListener('focus', hideToast);
 guest.addEventListener('pointerdown', hideToast);
 guest.addEventListener('input', () => {
   const n = +guest.dataset.seat || S.cur;
-  if (!S.seats[n].lines.length && !S.seats[n].name) S.seats[n].log = [];   // 空の伝票に名前を入れたら、新しいお客さんとして記録を始める
+  if (!S.seats[n].lines.length && !S.seats[n].name) { S.seats[n].log = []; S.seats[n].noCharge = ''; }   // 空の伝票に名前を入れたら、新しいお客さんとして記録を始める
   S.seats[n].name = guest.value.slice(0, 30);
   if (save()) scheduleOpenSync();
   // タブの名前だけ更新（入力中のカーソルを乱さない）
@@ -898,11 +949,14 @@ guest.addEventListener('input', () => {
 });
 guest.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) guest.blur(); }); // 日本語の変換確定では閉じない
 
-function exportText() {
-  const ymd = bizDay(firstSaleAt());
+function exportText(X) {
+  const cur = !X; X = X || S;   // X を渡すと、全リセット前に取っておいた分の控えを作る
+  const first = X.done.length ? Math.min(...X.done.map(d => d.at)) : (cur ? Date.now() : (X.savedAt || Date.now()));
+  const ymd = bizDay(first);
+  const tot = i => sumLines(X.seats[i].lines);
   let cash = 0, pp = 0, cn = 0, pn = 0, open = 0, openN = 0;
-  S.done.forEach(d => { if (d.method === 'cash') { cash += d.total; cn++; } else { pp += d.total; pn++; } });
-  for (let i = 1; i <= CFG.seats; i++) { const t = seatTotal(i); if (t) { open += t; openN++; } }
+  X.done.forEach(d => { if (d.method === 'cash') { cash += d.total; cn++; } else { pp += d.total; pn++; } });
+  for (let i = 1; i <= CFG.seats; i++) { const t = tot(i); if (t) { open += t; openN++; } }
   const L = [];
   const en = n => Number(n).toLocaleString('ja-JP') + '円';
   L.push(ymd.replace(/^\d+\//, ''));            // 例：10/4
@@ -912,33 +966,33 @@ function exportText() {
   L.push(`財布内　${en(cash)}`);
   if (open) L.push(`※未会計　${en(open)}（${openN}枚）`);
   L.push('');
-  L.push(`---------- 明細（${S.done.length}件）`);
-  const uns = syncUrl ? unsentIds() : new Set();
+  L.push(`---------- 明細（${X.done.length}件）`);
+  const uns = syncUrl && cur ? unsentIds() : new Set();
   // 1件ずつ：見出し → 頼んだもの（1品1行）→ 合計、のあと空行
-  S.done.slice().reverse().forEach((d, k) => {
+  X.done.slice().reverse().forEach((d, k) => {
     L.push('');
     L.push(`【${k + 1}】${hm(d.at)}　${san(d.name) || '(名前なし)'}`);
     d.lines.forEach(l => L.push(`${l.name}×${l.qty}　${en(l.price * l.qty)}`));
-    L.push(`合計　${en(d.total)}（${mName(d.method)}）${uns.has(d.id) ? '　※未バックアップ' : ''}`);
+    L.push(`合計　${en(d.total)}（${mName(d.method)}）${d.noCharge ? `（チャージなし：${d.noCharge}）` : ''}${uns.has(d.id) ? '　※未バックアップ' : ''}`);
   });
   if (open) {
     L.push('');
     L.push('---------- 未会計');
     for (let i = 1; i <= CFG.seats; i++) {
-      const s = S.seats[i]; if (!s.lines.length) continue;
+      const s = X.seats[i]; if (!s.lines.length) continue;
       L.push('');
       L.push(`No.${i}　${san(s.name) || '(名前なし)'}`);
       s.lines.forEach(l => L.push(`${l.name}×${l.qty}　${en(l.price * l.qty)}`));
-      L.push(`合計　${en(seatTotal(i))}（未会計）`);
+      L.push(`合計　${en(tot(i))}（未会計）`);
     }
   }
   return L.join('\n');
 }
-function openExport() {
-  const txt = exportText();
+function openExport(X, title) {
+  const txt = exportText(X);
   const canShare = !!(navigator.share && window.isSecureContext);
   modal(
-    `<div class="ttl">本日の会計（控え）</div><textarea id="exTxt" readonly></textarea><div id="exMsg" class="ferr"></div>` +
+    `<div class="ttl">${title || '本日の会計（控え）'}</div><textarea id="exTxt" readonly></textarea><div id="exMsg" class="ferr"></div>` +
     `<div class="btns ${canShare ? 'two' : ''}"><button class="b-ok" data-m="copy">コピー</button>` +
     (canShare ? `<button class="b-ok" data-m="share">共有</button>` : '') + `</div>` +
     `<div class="btns mt"><button class="b-x" data-m="x">閉じる</button></div>`,
@@ -1115,6 +1169,7 @@ document.addEventListener('click', e => {
     case 'wipe': wipe(); break;
     case 'free': openFree(); break;
     case 'export': openExport(); break;
+    case 'prev': openPrev(); break;
     case 'addslot': addSlot(); break;
     case 'bill': { const st = S.seats[S.cur]; if (!st.lines.length) { say(`No.${S.cur}　まだ何も付いていません`); break; } showBill(S.cur, st.lines, seatTotal(S.cur), Date.now(), ''); } break;
     case 'dbill': { const d = S.done[findDone(id)]; if (d) showBill(d.seat, d.lines, d.total, d.at, d.method); } break;
@@ -1166,7 +1221,7 @@ try {
 } catch (_) {}
 
 renderMenu();
-render();
+render(); prevBtn();
 retryStuck(); syncStatus(); flush();
 // 下に固定した会計バーの高さに合わせて、ページ下の余白を自動で取る（最後の項目が隠れないように）
 function fitFoot() { document.body.style.paddingBottom = ($('.foot').offsetHeight + 16) + 'px'; }
