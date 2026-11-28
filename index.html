@@ -23,12 +23,13 @@ const CONFIG = {
   menuColumns: 3,    // メニューボタンの列数
   menu: [
     // 3つずつが1段。color を付けるとボタンの色が変わる（blue / green / red / purple）
+    // en は、お客さんに見せる英語の明細での名前（なければ日本語のまま出る）
     // 最後のマス（右下）には自動で「その他」（自由入力）ボタンが入る
-    { name: 'チャージ', price: 800, color: 'blue' }, { name: '緑茶割り', price: 800 }, { name: 'ウーロンハイ', price: 800 },
-    { name: 'ビール', price: 800 }, { name: 'ハイボール', price: 800 }, { name: 'レモンサワー', price: 900 },
-    { name: '日本酒', price: 800 }, { name: '芋', price: 800 }, { name: '麦', price: 800 },
-    { name: 'トマト割り', price: 1000 }, { name: 'みかん割り', price: 1000 }, { name: 'ラフランス割り', price: 1000 },
-    { name: 'ヒプノティック', price: 800 }, { name: 'ソフトドリンク', price: 800 },
+    { name: 'チャージ', price: 800, en: 'Table charge', color: 'blue' }, { name: '緑茶割り', price: 800, en: 'Shochu & green tea' }, { name: 'ウーロンハイ', price: 800, en: 'Shochu & oolong tea' },
+    { name: 'ビール', price: 800, en: 'Beer' }, { name: 'ハイボール', price: 800, en: 'Highball (whisky & soda)' }, { name: 'レモンサワー', price: 900, en: 'Lemon sour' },
+    { name: '日本酒', price: 800, en: 'Sake' }, { name: '芋', price: 800, en: 'Imo shochu (sweet potato)' }, { name: '麦', price: 800, en: 'Mugi shochu (barley)' },
+    { name: 'トマト割り', price: 1000, en: 'Shochu & tomato juice' }, { name: 'みかん割り', price: 1000, en: 'Shochu & mandarin juice' }, { name: 'ラフランス割り', price: 1000, en: 'Shochu & La France pear' },
+    { name: 'ヒプノティック', price: 800, en: 'Hpnotiq' }, { name: 'ソフトドリンク', price: 800, en: 'Soft drink' },
   ],
 };
 </script>
@@ -143,7 +144,9 @@ body{padding-top:env(safe-area-inset-top)}
 .row .del{color:#ff9d9a;background:#45201f;border-color:#6e3330;margin-left:10px}
 .empty{padding:16px;text-align:center;color:var(--muted)}
 .acts{display:flex;justify-content:space-between;gap:8px;padding:12px 10px}
-.hist{min-width:150px;font-size:14px;padding:0 12px;white-space:nowrap}
+.hist{flex:1;font-size:14px;padding:0 8px;white-space:nowrap}
+.acts .reset{flex:1;min-width:0}
+.card .ops{flex-wrap:wrap}
 .loglist{margin:8px 0 4px;max-height:55vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px}
 .loglist div{display:flex;gap:10px;padding:9px 12px;border-bottom:1px solid var(--line);font-size:16px}
 .loglist div:last-child{border-bottom:0}
@@ -223,6 +226,23 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
 /* 名前欄：伝票の色で大きく（他の入力欄の指定より後に置いて上書きする） */
 .guest #guest{font-size:24px;font-weight:800;color:var(--slip,var(--text));border:2px solid var(--slip,var(--line))}
 .guest #guest::placeholder{font-size:17px;font-weight:400;color:#6d6a64}
+.box.billbox{background:#fff;color:#111;max-width:560px;height:100%;max-height:100vh;border-radius:0;display:flex;flex-direction:column;padding-top:calc(18px + env(safe-area-inset-top))}
+.bill-in{display:flex;flex-direction:column;height:100%}
+.bh{font-size:34px;font-weight:800;text-align:center;letter-spacing:.5px}
+.bm{text-align:center;color:#555;font-size:16px;margin:4px 0 14px}
+.bl{flex:1;overflow-y:auto;border-top:2px solid #111;border-bottom:2px solid #111}
+.br{display:flex;align-items:baseline;gap:10px;padding:10px 4px;border-bottom:1px solid #ddd}
+.br:last-child{border-bottom:0}
+.bn{flex:1;min-width:0}
+.bn b{display:block;font-size:20px;line-height:1.25}
+.bn small{display:block;font-size:13px;color:#666}
+.bn small.note{color:#8a5a00}
+.bq{font-size:20px;font-weight:700;min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+.bp{font-size:20px;font-weight:700;min-width:86px;text-align:right;font-variant-numeric:tabular-nums}
+.bt{display:flex;justify-content:space-between;align-items:baseline;padding:14px 4px 0}
+.bt span{font-size:22px;font-weight:800}
+.bt b{font-size:44px;font-weight:900;font-variant-numeric:tabular-nums}
+.billbox .b-x{background:#eee;color:#111;border-color:#ccc}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:10;display:none;align-items:flex-end;justify-content:center}
 .modal.show{display:flex}
 .box{background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:560px;padding:18px 14px calc(18px + env(safe-area-inset-bottom))}
@@ -260,7 +280,8 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
   <div id="menu" class="menu"></div>
   <div id="lines" class="lines"></div>
   <div class="acts">
-    <button class="hist" data-a="hist">🕘 この伝票の履歴</button>
+    <button class="hist" data-a="hist">🕘 履歴</button>
+    <button class="hist bill" data-a="bill">🧾 英語の明細</button>
     <button class="reset" data-a="clear">伝票を空にする</button>
   </div>
 </div>
@@ -306,11 +327,11 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
 const FALLBACK = {
   seats: 14, baseSeats: 7, tabColumns: 7, menuColumns: 3,
   menu: [
-    { name: 'チャージ', price: 800, color: 'blue' }, { name: '緑茶割り', price: 800 }, { name: 'ウーロンハイ', price: 800 },
-    { name: 'ビール', price: 800 }, { name: 'ハイボール', price: 800 }, { name: 'レモンサワー', price: 900 },
-    { name: '日本酒', price: 800 }, { name: '芋', price: 800 }, { name: '麦', price: 800 },
-    { name: 'トマト割り', price: 1000 }, { name: 'みかん割り', price: 1000 }, { name: 'ラフランス割り', price: 1000 },
-    { name: 'ヒプノティック', price: 800 }, { name: 'ソフトドリンク', price: 800 },
+    { name: 'チャージ', price: 800, en: 'Table charge', color: 'blue' }, { name: '緑茶割り', price: 800, en: 'Shochu & green tea' }, { name: 'ウーロンハイ', price: 800, en: 'Shochu & oolong tea' },
+    { name: 'ビール', price: 800, en: 'Beer' }, { name: 'ハイボール', price: 800, en: 'Highball (whisky & soda)' }, { name: 'レモンサワー', price: 900, en: 'Lemon sour' },
+    { name: '日本酒', price: 800, en: 'Sake' }, { name: '芋', price: 800, en: 'Imo shochu (sweet potato)' }, { name: '麦', price: 800, en: 'Mugi shochu (barley)' },
+    { name: 'トマト割り', price: 1000, en: 'Shochu & tomato juice' }, { name: 'みかん割り', price: 1000, en: 'Shochu & mandarin juice' }, { name: 'ラフランス割り', price: 1000, en: 'Shochu & La France pear' },
+    { name: 'ヒプノティック', price: 800, en: 'Hpnotiq' }, { name: 'ソフトドリンク', price: 800, en: 'Soft drink' },
   ],
 };
 let cfgProblem = '', usingFallback = false;
@@ -319,7 +340,7 @@ const CFG = (() => {
   try { c = CONFIG; } catch (_) { c = null; }
   const okInt = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
   if (!c || typeof c !== 'object') { cfgProblem = 'メニューの設定に書き間違いがあります。予備メニュー（値段が古い可能性あり）で動いています。'; usingFallback = true; return FALLBACK; }
-  const menu = Array.isArray(c.menu) ? c.menu.filter(m => m && typeof m.name === 'string' && m.name && okInt(m.price, 1, 9999999)) : [];
+  const menu = Array.isArray(c.menu) ? c.menu.filter(m => m && typeof m.name === 'string' && m.name && okInt(m.price, 1, 9999999)).map(m => Object.assign({}, m, { en: typeof m.en === 'string' ? m.en : '' })) : [];
   if (!menu.length) { cfgProblem = 'メニューが読めません。予備メニュー（値段が古い可能性あり）で動いています。'; usingFallback = true; return FALLBACK; }
   if (Array.isArray(c.menu) && menu.length !== c.menu.length) cfgProblem = '一部のメニューに書き間違いがあり、表示していません。';
   return {
@@ -501,7 +522,8 @@ function render() {
         `<div class="items">${brief(d.lines)}</div>` +
         `<div class="ops"><button data-a="swap" data-id="${esc(d.id)}">支払方法を変更</button>` +
         `<button data-a="undo" data-id="${esc(d.id)}">伝票に戻す</button>` +
-        `<button data-a="dhist" data-id="${esc(d.id)}">履歴</button></div></div>`).join('')
+        `<button data-a="dhist" data-id="${esc(d.id)}">履歴</button>` +
+        `<button data-a="dbill" data-id="${esc(d.id)}">英語明細</button></div></div>`).join('')
     : '<div class="empty">まだありません</div>';
 
   let cash = 0, pp = 0, cn = 0, pn = 0, open = 0;
@@ -532,7 +554,7 @@ function modal(html, handlers) { $('#box').innerHTML = html; mh = handlers || {}
 let blockUntil = 0; // 画面が変わった直後のタップを捨てる（2度押し対策）
 let tapX = -999, tapY = -999, bX = -999, bY = -999;
 const block = () => { blockUntil = Date.now() + 400; bX = tapX; bY = tapY; }; // 同じ位置の2回目だけ捨てる
-function closeModal() { $('#modal').classList.remove('show'); mh = {}; block(); }
+function closeModal() { $('#box').classList.remove('billbox'); $('#modal').classList.remove('show'); mh = {}; block(); }
 function ask(msg, okLabel, onOk, opt) {
   opt = opt || {};
   const ok = `<button class="${opt.danger ? 'b-danger' : 'b-ok'}" data-m="ok"${opt.delay ? ' disabled' : ''}>${okLabel}</button>`;
@@ -680,6 +702,22 @@ function swapMethod(id) {
 function firstEmpty() {
   for (let i = 1; i <= CFG.seats; i++) if (!S.seats[i].lines.length && !S.seats[i].name) return i;
   return 0;
+}
+// お客さんに見せる英語の明細（全画面・白地）
+function enName(n) { const m = CFG.menu.find(x => x.name === n); return (m && m.en) || ''; }
+function showBill(no, lines, total, at, method) {
+  const rows = lines.map(l => {
+    const en = enName(l.name);
+    return `<div class="br"><div class="bn"><b>${esc(en || l.name)}</b>${en ? `<small>${esc(l.name)}</small>` : ''}` +
+      (l.name === 'チャージ' ? `<small class="note">Seating fee per person</small>` : '') +
+      `</div><div class="bq">×${l.qty}</div><div class="bp">¥${(l.price * l.qty).toLocaleString('en-US')}</div></div>`;
+  }).join('');
+  modal(`<div class="bill-in"><div class="bh">Your Bill</div>` +
+    `<div class="bm">No.${no}　${hm(at)}${method ? `　Paid by ${method === 'cash' ? 'Cash' : 'PayPay'}` : ''}</div>` +
+    `<div class="bl">${rows}</div>` +
+    `<div class="bt"><span>TOTAL</span><b>¥${total.toLocaleString('en-US')}</b></div>` +
+    `<div class="btns mt"><button class="b-x" data-m="x">閉じる / Close</button></div></div>`, { x: closeModal });
+  $('#box').classList.add('billbox');
 }
 function showLog(title, log) {
   const rows = (log || []).slice().reverse();
@@ -1034,6 +1072,8 @@ document.addEventListener('click', e => {
     case 'free': openFree(); break;
     case 'export': openExport(); break;
     case 'addslot': addSlot(); break;
+    case 'bill': { const st = S.seats[S.cur]; if (!st.lines.length) { say(`No.${S.cur}　まだ何も付いていません`); break; } showBill(S.cur, st.lines, seatTotal(S.cur), Date.now(), ''); } break;
+    case 'dbill': { const d = S.done[findDone(id)]; if (d) showBill(d.seat, d.lines, d.total, d.at, d.method); } break;
     case 'hist': showLog(`No.${S.cur}${S.seats[S.cur].name ? '　' + esc(san(S.seats[S.cur].name)) : ''} の履歴`, S.seats[S.cur].log); break;
     case 'dhist': { const d = S.done[findDone(id)]; if (d) showLog(`${hm(d.at)} 会計（No.${d.seat}${d.name ? '・' + esc(san(d.name)) : ''}）の履歴`, d.log); } break;
     case 'syncset': openSync(); break;
