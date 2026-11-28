@@ -59,12 +59,15 @@ body{padding-top:env(safe-area-inset-top)}
 .tab:not(.used):not(.cur):not(.plus){opacity:.6}
 .tab.used{border-color:var(--accent);background:#2a2414}
 .tab.used .a{color:var(--accent)}
-.tab.cur{background:var(--accent);color:#111;border-color:var(--accent)}
+.tab.cur{background:var(--c);color:#111;border-color:var(--c)}
+.tab.used:not(.cur){border-color:var(--c);box-shadow:inset 0 -4px 0 var(--c)}
+.tab.used:not(.cur) .a{color:var(--c)}
 .tab.cur .a{color:#111}
 .tab .g{display:none;font-size:10px;line-height:1.1;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 2px;color:var(--text)}
 .guest{padding:6px 10px 0;display:flex;align-items:center;gap:8px}
-.guest input{width:auto;flex:0 1 66%;min-width:0;min-height:44px;font-size:17px}
-.guest .san{font-size:18px;color:var(--muted)}
+.guest input{width:auto;flex:0 1 66%;min-width:0;min-height:48px;font-size:24px;font-weight:800;color:var(--slip,var(--text));border:2px solid var(--slip,var(--line))}
+.guest input::placeholder{font-size:17px;font-weight:400}
+.guest .san{font-size:22px;font-weight:800;color:var(--slip,var(--muted))}
 .guest input,.fld{width:100%;min-height:48px;font:inherit;font-size:18px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:0 12px;-webkit-user-select:text;user-select:text}
 .guest input::placeholder,.fld::placeholder{color:#6d6a64}
 .guest input:focus,.fld:focus{outline:none;border-color:var(--accent)}
@@ -91,11 +94,12 @@ body{padding-top:env(safe-area-inset-top)}
 .ferr{color:#ff9d9a;font-size:14px;min-height:20px;margin-top:6px}
 .card .gn{font-size:16px;font-weight:700;color:var(--accent);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .head{display:flex;align-items:flex-end;justify-content:space-between;padding:10px 14px 0}
-.seatlabel{font-size:20px;font-weight:700;color:var(--accent)}
+.seatlabel{font-size:20px;font-weight:700;color:var(--slip,var(--accent))}
+#main{border-top:6px solid var(--slip,var(--accent))}
 .seatlabel b{font-size:46px;line-height:1}
 .total{font-size:52px;color:#fff;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-1px;line-height:1.1}
 .last{display:none}
-.toast{position:fixed;left:10px;right:10px;top:calc(84px + env(safe-area-inset-top));z-index:30;background:var(--accent);color:#111;font-size:20px;font-weight:800;text-align:center;padding:12px 10px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .12s}
+.toast{position:fixed;left:10px;right:10px;top:calc(84px + env(safe-area-inset-top));z-index:30;background:var(--accent);color:#111;font-size:19px;line-height:1.3;font-weight:800;text-align:center;padding:12px 10px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .12s}
 .toast.show{opacity:1}
 .toast.info{background:#2a2a33;color:var(--text);font-size:16px}
 .head{padding-bottom:8px}
@@ -171,7 +175,7 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
 .foot{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#101013;border-top:1px solid var(--line);padding:8px 10px calc(6px + env(safe-area-inset-bottom))}
 .pbar{display:flex;gap:8px;align-items:stretch}
 .pinfo{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
-.pinfo b{font-size:14px;color:var(--accent);overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.pinfo b{font-size:14px;color:var(--slip,var(--accent));overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pinfo span{font-size:13px;line-height:1.3;color:#d4d0c9;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .pbar .pay{flex:0 0 50%;min-height:52px;font-size:20px}
 .sums{display:flex;flex-wrap:nowrap;column-gap:8px;overflow:hidden;row-gap:0;margin-top:6px;padding:0 2px;font-size:12px;line-height:1.5}
@@ -194,7 +198,7 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
   .head{padding-top:6px}
   .seatlabel b{font-size:38px}
   .total{font-size:42px}
-  .guest input{min-height:44px}
+  .guest #guest{min-height:44px;font-size:22px}
   .last{min-height:24px;padding-bottom:4px}
   .mbtn{min-height:46px}
   .pbar .pay{min-height:48px;font-size:18px}
@@ -206,6 +210,9 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
   .mbtn.has small{padding-right:14px}
   .sums{margin-top:4px}
 }
+/* 名前欄：伝票の色で大きく（他の入力欄の指定より後に置いて上書きする） */
+.guest #guest{font-size:24px;font-weight:800;color:var(--slip,var(--text));border:2px solid var(--slip,var(--line))}
+.guest #guest::placeholder{font-size:17px;font-weight:400;color:#6d6a64}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.82);z-index:10;display:none;align-items:flex-end;justify-content:center}
 .modal.show{display:flex}
 .box{background:var(--panel);border-top:1px solid var(--line);border-radius:16px 16px 0 0;width:100%;max-width:560px;padding:18px 14px calc(18px + env(safe-area-inset-bottom))}
@@ -417,6 +424,9 @@ const brief = ls => ls.map(l => esc(l.name) + '×' + l.qty).join('　');
 
 /* ---------- 描画 ---------- */
 let lastMsg = '', lastHit = false;
+// 伝票ごとの色（No.1〜7、8以降は繰り返し）。ちらっと見て「いつもと色が違う」と気づけるように
+const SLIP_COLORS = ['#f2b134', '#5ab8ff', '#5fd37a', '#ff7eb6', '#b392ff', '#ff8a5c', '#d9d9d9'];
+const slipColor = n => SLIP_COLORS[(n - 1) % SLIP_COLORS.length];
 function render() {
   const cur = S.cur, seat = S.seats[cur];
 
@@ -425,7 +435,7 @@ function render() {
   for (const i of visibleSlots()) {
     const used = S.seats[i].lines.length > 0, nm = S.seats[i].name;
     const pos = `grid-column:${(k % cols) + 1};grid-row:${Math.floor(k / cols) + 1}`; k++;
-    h += `<button class="tab${i === cur ? ' cur' : ''}${used || nm ? ' used' : ''}" style="${pos}" data-a="seat" data-i="${i}">` +
+    h += `<button class="tab${i === cur ? ' cur' : ''}${used || nm ? ' used' : ''}" style="${pos};--c:${slipColor(i)}" data-a="seat" data-i="${i}">` +
          `<span class="n">${i}</span><span class="a">${used ? seatTotal(i).toLocaleString('ja-JP') : (nm ? '' : '空')}</span>` +
          (nm ? `<span class="g">${esc(nm)}</span>` : '') + `</button>`;
   }
@@ -446,6 +456,7 @@ function render() {
 
   const tot = seatTotal(cur);
   $('#seatno').textContent = cur;
+  document.documentElement.style.setProperty('--slip', slipColor(cur));
   const gi = $('#guest');
   if (document.activeElement !== gi || gi.dataset.seat != cur) { gi.value = seat.name || ''; gi.dataset.seat = cur; }
   $('#total').textContent = yen(tot);
@@ -526,7 +537,12 @@ let toastTimer = null;
 function say(t, hit) {
   lastMsg = t; lastHit = !!hit;
   const el = $('#toast'); if (!el || !t) return;
-  el.textContent = t.replace(/^No\.\d+　/, m => m.replace('　', ' '));
+  // 「No.3　…」で始まる表示には、その伝票の名前と色を付ける
+  const mt = t.match(/^No\.(\d+)　/);
+  let txt = t;
+  if (mt) { const n = +mt[1], nm = S.seats[n] && S.seats[n].name; txt = `No.${n}${nm ? ' ' + san(nm) : ''}　` + t.slice(mt[0].length); el.style.background = hit ? slipColor(n) : ''; }
+  else el.style.background = '';
+  el.textContent = txt;
   el.classList.toggle('info', !hit);
   el.classList.add('show');
   clearTimeout(toastTimer);
@@ -549,7 +565,7 @@ function nextExtra() {
 function addSlot() { const n = nextExtra(); if (!n) return; S.cur = n; say(`No.${n} を追加しました`); commit(); }
 function go(n) {
   if (n < 1 || n > CFG.seats || n === S.cur) return;
-  S.cur = n; say(`No.${n}${S.seats[n].name ? '　' + san(S.seats[n].name) : ''} に切り替え`, true); commit();
+  S.cur = n; say(`No.${n}　に切り替え`, true); commit();
 }
 function logEv(n, txt) {
   const st = S.seats[n]; if (!Array.isArray(st.log)) st.log = [];
@@ -993,17 +1009,7 @@ document.addEventListener('click', e => {
   }
 });
 
-// 左右スワイプで伝票を移動（左へ払う＝次の番号）
-let sx = 0, sy = 0, st = 0;
-const main = $('#main');
-const EDGE = 28; // 画面端から始まるスワイプはiOSの「戻る」と衝突するので無視
-main.addEventListener('touchstart', e => { const t0 = e.touches[0];
-  if (e.target.closest('input') || t0.clientX < EDGE || t0.clientX > window.innerWidth - EDGE) { st = 0; return; }
-  const t = t0; sx = t.clientX; sy = t.clientY; st = Date.now(); }, { passive: true });
-main.addEventListener('touchend', e => {
-  const t = e.changedTouches[0], dx = t.clientX - sx, dy = t.clientY - sy;
-  if (Math.abs(dx) > 100 && Math.abs(dy) < 40 && Math.abs(dx) > Math.abs(dy) * 2 && st && Date.now() - st < 700) { const v = visibleSlots(), k = v.indexOf(S.cur); const t = v[k + (dx < 0 ? 1 : -1)]; if (t) go(t); }
-}, { passive: true });
+// 左右スワイプでの伝票切り替えは、付け間違いのもとになるのでなし（切り替えは下のタブだけ）
 
 // 画面が消えないようにする（対応ブラウザのみ）
 let wl = null;
