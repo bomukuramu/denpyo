@@ -697,7 +697,7 @@ function openPay() {
   const cq = ls.filter(l => l.name === CHARGE).reduce((a, l) => a + l.qty, 0);
   const need = cq === 0 && !st.noCharge;
   const chargeBox = cq > 0
-    ? `<div class="chg ok">チャージは <b>${cq}</b> です<button data-m="cplus">＋1</button></div>`
+    ? `<div class="chg ok">チャージは <b>${cq}人分</b> です<button data-m="cplus">＋1</button></div>`
     : st.noCharge
       ? `<div class="chg free">チャージなし（${esc(st.noCharge)}）<button data-m="cadd">付ける</button></div>`
       : `<div class="chg warn">⚠ チャージが付いていません` +
