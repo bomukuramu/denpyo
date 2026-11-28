@@ -93,7 +93,7 @@ body{padding-top:env(safe-area-inset-top)}
 .b-q small{font-size:12px;font-weight:400;color:var(--muted)}
 .ferr{color:#ff9d9a;font-size:14px;min-height:20px;margin-top:6px}
 .card .gn{font-size:16px;font-weight:700;color:var(--accent);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.head{display:flex;align-items:flex-end;justify-content:space-between;padding:10px 14px 0}
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:0 14px}
 .seatlabel{font-size:20px;font-weight:700;color:var(--slip,var(--accent))}
 #main{border-top:6px solid var(--slip,var(--accent))}
 .seatlabel b{font-size:46px;line-height:1}
@@ -103,6 +103,13 @@ body{padding-top:env(safe-area-inset-top)}
 .toast.show{opacity:1}
 .toast.info{background:#2a2a33;color:var(--text);font-size:16px}
 .head{padding-bottom:8px}
+/* 付けたものを、番号と合計のあいだの黒い所に一瞬出す（何も隠さない） */
+/* 合計の行の上に、表示専用の1行（何もない時は黒いまま） */
+.msgline{height:30px;padding:4px 10px 0}
+.hmsg{height:26px;line-height:26px;padding:0 10px;border-radius:8px;background:var(--slip,var(--accent));color:#111;font-size:16px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s}
+.hmsg.show{opacity:1}
+.hmsg.minus{background:#8a2a26;color:#fff}
+.hmsg.info{background:#3a3a46;color:var(--text)}
 .last.hit{color:var(--accent)}
 .menu{display:grid;gap:8px;padding:0 10px}
 .mbtn{position:relative;min-height:58px;padding:6px 2px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:16px;line-height:1.2;border-radius:12px}
@@ -195,7 +202,9 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
   .tab{min-height:48px}
   .tab .n{font-size:20px}
   .tabs{padding-bottom:8px;margin-bottom:8px}
-  .head{padding-top:6px}
+  .head{padding-top:0}
+  .msgline{height:26px;padding-top:2px}
+  .hmsg{height:24px;line-height:24px;font-size:15px}
   .seatlabel b{font-size:38px}
   .total{font-size:42px}
   .guest #guest{min-height:44px;font-size:22px}
@@ -239,6 +248,7 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
 <div id="warn" class="warn"></div>
 
 <div id="main">
+  <div class="msgline"><div id="hmsg" class="hmsg" aria-live="polite"></div></div>
   <div class="head">
     <div class="seatlabel">No.<b id="seatno">1</b></div>
     <div id="total" class="total">¥0</div>
@@ -399,7 +409,7 @@ function save() {
     const st = readStored();
     if (st && st.rev > (S.rev || 0)) {
       S = st;
-      say('別の画面で更新されていたため最新に読み直しました。今の操作をもう一度してください');
+      say('別の画面で更新されていたため最新に読み直しました。今の操作をもう一度してください', false, 'overlay');
       return false;
     }
     S.rev = (S.rev || 0) + 1;
@@ -533,10 +543,29 @@ function ask(msg, okLabel, onOk, opt) {
 
 /* ---------- 操作 ---------- */
 let toastTimer = null;
+function hideToast() { const el = $('#toast'); if (el) el.classList.remove('show'); const hm = $('#hmsg'); if (hm) hm.classList.remove('show'); clearTimeout(toastTimer); }
 // 押したものを画面の上に一瞬だけ出す（タップの邪魔にならないよう、押しても素通りする）
-function say(t, hit) {
+function say(t, hit, kind) {
   lastMsg = t; lastHit = !!hit;
-  const el = $('#toast'); if (!el || !t) return;
+  if (!t) return;
+  // 表示はすべて上の黒い所（番号と合計のあいだ）に出す。
+  // 付けた・会計 → 伝票の色、減らした・消した → 赤、そのほか → 灰色。
+  // 会計画面などが開いている時と、長い注意だけは、画面上の帯で出す。
+  const sheetOpen = $('#modal').classList.contains('show');
+  if (kind !== 'overlay' && !sheetOpen) {
+    const mh = t.match(/^No\.(\d+)　(.*)$/);
+    const hm = $('#hmsg');
+    hm.textContent = (mh ? mh[2] : t).replace(/（計(\d+)）/, ' →計$1');
+    hm.classList.remove('minus', 'info');
+    if (kind === 'minus') hm.classList.add('minus');
+    else if (!hit) hm.classList.add('info');
+    hm.style.background = hit && mh ? slipColor(+mh[1]) : '';
+    hm.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => hm.classList.remove('show'), hit ? 1500 : 2200);
+    return;
+  }
+  const el = $('#toast'); if (!el) return;
   // 「No.3　…」で始まる表示には、その伝票の名前と色を付ける
   const mt = t.match(/^No\.(\d+)　/);
   let txt = t;
@@ -562,10 +591,10 @@ function nextExtra() {
   for (let i = CFG.baseSeats + 1; i <= CFG.seats; i++) if (!inUse(i) && i !== S.cur) return i;
   return 0;
 }
-function addSlot() { const n = nextExtra(); if (!n) return; S.cur = n; say(`No.${n} を追加しました`); commit(); }
+function addSlot() { const n = nextExtra(); if (!n) return; S.cur = n; say(`No.${n}　No.${n}を追加`, true); commit(); }
 function go(n) {
   if (n < 1 || n > CFG.seats || n === S.cur) return;
-  S.cur = n; say(`No.${n}　に切り替え`, true); commit();
+  S.cur = n; hideToast(); say(`No.${n}　${S.seats[n].name ? san(S.seats[n].name) + 'に' : ''}切り替え`, true); commit();
 }
 function logEv(n, txt) {
   const st = S.seats[n]; if (!Array.isArray(st.log)) st.log = [];
@@ -592,7 +621,7 @@ function inc(i) {
 function dec(i) {
   const ls = S.seats[S.cur].lines, l = ls[i]; if (!l) return;
   l.qty--; logEv(S.cur, `${l.name} −1（計${l.qty}）`);
-  say(`No.${S.cur}　${l.name} −1（計${l.qty}）`);
+  say(`No.${S.cur}　${l.name} −1（計${l.qty}）`, false, 'minus');
   if (l.qty <= 0) { ls.splice(i, 1); block(); }
   commit();
 }
@@ -600,7 +629,7 @@ function del(i) {
   const n = S.cur, ls = S.seats[n].lines, l = ls[i]; if (!l) return;
   const doIt = () => {
     const k = S.seats[n].lines.indexOf(l); if (k < 0) return;
-    S.seats[n].lines.splice(k, 1); block(); logEv(n, `${l.name} を削除（×${l.qty}）`); say(`No.${n}　${l.name} を削除`); commit();
+    S.seats[n].lines.splice(k, 1); block(); logEv(n, `${l.name} を削除（×${l.qty}）`); say(`No.${n}　${l.name}を削除`, false, 'minus'); commit();
   };
   if (l.qty >= 2) ask(`No.${n} の「${esc(l.name)} ×${l.qty}」を削除しますか？`, '削除する', doIt, { danger: true });
   else doIt();
@@ -617,7 +646,7 @@ function openPay() {
 function pay(n, method, expected) {
   closeModal();
   const ls = S.seats[n].lines; if (!ls.length) return;
-  if (sumLines(ls) !== expected) { S.cur = n; say('金額が変わっていたので会計画面を開き直しました'); render(); openPay(); return; }
+  if (sumLines(ls) !== expected) { S.cur = n; say('金額が変わっていたので会計画面を開き直しました', false, 'overlay'); render(); openPay(); return; }
   const lines = ls.map(l => ({ name: l.name, price: l.price, qty: l.qty, at: l.at || 0 }));
   const total = sumLines(lines);
   logEv(n, `会計 ${yen(total)}（${mName(method)}）`);
@@ -631,11 +660,11 @@ function pay(n, method, expected) {
 function clearSeat() {
   const n = S.cur, t = seatTotal(n);
   if (!S.seats[n].lines.length) {
-    if (S.seats[n].name) { S.seats[n].name = ''; say(`No.${n} の名前を消しました`); commit(); return; }
-    say(`No.${n} はすでに空です`); render(); return;
+    if (S.seats[n].name) { S.seats[n].name = ''; say(`No.${n}　名前を消しました`); commit(); return; }
+    say(`No.${n}　すでに空です`); render(); return;
   }
   ask(`No.${n} に <b>未会計 ${yen(t)}</b> が残っています。<br>会計せずに伝票を空にしますか？<br><small>（お会計なら「会計」ボタンを使ってください）</small>`,
-      '空にする', () => { S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = []; say(`No.${n} を空にしました`); commit(); }, { danger: true });
+      '空にする', () => { S.seats[n].lines = []; S.seats[n].name = ''; S.seats[n].log = []; say(`No.${n}　伝票を空にしました`, false, 'minus'); commit(); }, { danger: true });
 }
 function findDone(id) { return S.done.findIndex(d => d.id === id); }
 function swapMethod(id) {
@@ -643,7 +672,7 @@ function swapMethod(id) {
   const to = d.method === 'cash' ? 'paypay' : 'cash';
   ask(`No.${d.seat}（${hm(d.at)}・${yen(d.total)}）の支払方法を<br><b>${mName(d.method)} → ${mName(to)}</b> に変更しますか？`, '変更する', () => {
     const k = findDone(id); if (k < 0) return;
-    S.done[k].method = to; say(`No.${d.seat} の支払方法を ${mName(to)} に変更`);
+    S.done[k].method = to; say(`No.${d.seat}　支払方法を${mName(to)}に変更`);
     if (commit()) queueSync({ type: 'swap', rec: { id, method: to } });
   });
 }
@@ -671,7 +700,7 @@ function undoDone(id) {
     S.seats[n].lines = rec.lines.map(r => ({ name: r.name, price: r.price, qty: r.qty, at: r.at || 0 }));
     S.seats[n].name = rec.name || '';
     S.seats[n].log = (rec.log || []).slice(); logEv(n, `会計を取り消して No.${n} に戻した（${hm(rec.at)}の会計）`);
-    S.cur = n; say(`No.${n} に未会計で戻しました`);
+    S.cur = n; say(`No.${n}　会計を取り消して戻しました`);
     if (commit()) queueSync({ type: 'undo', rec: { id: rec.id } });
     window.scrollTo(0, 0);
   });
@@ -692,7 +721,7 @@ function wipe() {
             stuckRetried = 0; retryStuck();   // 脇に置いた会計があれば、締めの前にもう一度送る
             queueSync({ type: 'close', rec: { id: 'close-' + Date.now().toString(36), firstAt: firstSaleAt(), count: S.done.length, total: cash + pp, cash, paypay: pp } });
           }
-          { const r = S.rev; S = fresh(); S.rev = r; syncStatus(); if (noSave) { try { localStorage.removeItem(KEY); } catch (_) {} noSave = false; loadProblem = ''; S.rev = 0; } } say('全リセットしました。新しい営業を開始できます'); commit(); window.scrollTo(0, 0);
+          { const r = S.rev; S = fresh(); S.rev = r; syncStatus(); if (noSave) { try { localStorage.removeItem(KEY); } catch (_) {} noSave = false; loadProblem = ''; S.rev = 0; } } say('全リセットしました'); commit(); window.scrollTo(0, 0);
         }, { danger: true, reverse: true, delay: 900 });
       }, { danger: true });
 }
@@ -773,6 +802,8 @@ function openFree() {
 }
 
 const guest = $('#guest');
+guest.addEventListener('focus', hideToast);
+guest.addEventListener('pointerdown', hideToast);
 guest.addEventListener('input', () => {
   const n = +guest.dataset.seat || S.cur;
   if (!S.seats[n].lines.length && !S.seats[n].name) S.seats[n].log = [];   // 空の伝票に名前を入れたら、新しいお客さんとして記録を始める
