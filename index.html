@@ -64,7 +64,7 @@ body{padding-top:env(safe-area-inset-top)}
 .tab.used:not(.cur) .a{color:var(--c)}
 .tab.cur .a{color:#111}
 .tab .g{display:none;font-size:10px;line-height:1.1;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:0 2px;color:var(--text)}
-.guest{padding:6px 10px 0;display:flex;align-items:center;gap:8px}
+.guest{padding:6px 10px 10px;display:flex;align-items:center;gap:8px}
 .guest input{width:auto;flex:0 1 66%;min-width:0;min-height:48px;font-size:24px;font-weight:800;color:var(--slip,var(--text));border:2px solid var(--slip,var(--line))}
 .guest input::placeholder{font-size:17px;font-weight:400}
 .guest .san{font-size:22px;font-weight:800;color:var(--slip,var(--muted))}
@@ -93,7 +93,7 @@ body{padding-top:env(safe-area-inset-top)}
 .b-q small{font-size:12px;font-weight:400;color:var(--muted)}
 .ferr{color:#ff9d9a;font-size:14px;min-height:20px;margin-top:6px}
 .card .gn{font-size:16px;font-weight:700;color:var(--accent);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.head{display:flex;align-items:flex-end;justify-content:space-between;padding:0 14px}
+.head{display:flex;align-items:flex-end;justify-content:space-between;padding:8px 14px 0}
 .seatlabel{font-size:20px;font-weight:700;color:var(--slip,var(--accent))}
 #main{border-top:6px solid var(--slip,var(--accent))}
 .seatlabel b{font-size:46px;line-height:1}
@@ -102,10 +102,10 @@ body{padding-top:env(safe-area-inset-top)}
 .toast{position:fixed;left:10px;right:10px;top:calc(84px + env(safe-area-inset-top));z-index:30;background:var(--accent);color:#111;font-size:19px;line-height:1.3;font-weight:800;text-align:center;padding:12px 10px;border-radius:12px;box-shadow:0 4px 18px rgba(0,0,0,.6);pointer-events:none;opacity:0;transition:opacity .12s}
 .toast.show{opacity:1}
 .toast.info{background:#2a2a33;color:var(--text);font-size:16px}
-.head{padding-bottom:8px}
+.head{padding-bottom:2px}
 /* 付けたものを、番号と合計のあいだの黒い所に一瞬出す（何も隠さない） */
 /* 合計の行の上に、表示専用の1行（何もない時は黒いまま） */
-.msgline{height:30px;padding:4px 10px 0}
+.msgline{height:30px;padding:2px 10px 2px}
 .hmsg{height:26px;line-height:26px;padding:0 10px;border-radius:8px;background:var(--slip,var(--accent));color:#111;font-size:16px;font-weight:800;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:0;transition:opacity .12s}
 .hmsg.show{opacity:1}
 .hmsg.minus{background:#8a2a26;color:#fff}
@@ -202,8 +202,9 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
   .tab{min-height:48px}
   .tab .n{font-size:20px}
   .tabs{padding-bottom:8px;margin-bottom:8px}
-  .head{padding-top:0}
-  .msgline{height:26px;padding-top:2px}
+  .head{padding-top:4px}
+  .msgline{height:26px;padding:1px 10px 1px}
+  .guest{padding-bottom:8px}
   .hmsg{height:24px;line-height:24px;font-size:15px}
   .seatlabel b{font-size:38px}
   .total{font-size:42px}
@@ -248,11 +249,11 @@ h2{font-size:15px;color:var(--muted);margin:0 4px 8px;font-weight:600}
 <div id="warn" class="warn"></div>
 
 <div id="main">
-  <div class="msgline"><div id="hmsg" class="hmsg" aria-live="polite"></div></div>
   <div class="head">
     <div class="seatlabel">No.<b id="seatno">1</b></div>
     <div id="total" class="total">¥0</div>
   </div>
+  <div class="msgline"><div id="hmsg" class="hmsg" aria-live="polite"></div></div>
   <div class="guest"><input id="guest" type="text" maxlength="20" placeholder="名前（任意）" autocomplete="off" enterkeyhint="done"><span class="san">さん</span></div>
   <div id="last" class="last"></div>
   <div id="toast" class="toast" aria-live="polite"></div>
