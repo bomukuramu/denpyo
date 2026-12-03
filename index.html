@@ -139,9 +139,9 @@ body{padding-top:env(safe-area-inset-top)}
 .row .tm{font-size:14px;color:#c9c4ba;font-variant-numeric:tabular-nums}
 .row .tm::before{content:'🕘';font-size:11px;margin-right:2px;opacity:.7}
 .row .sub{font-variant-numeric:tabular-nums;color:var(--muted);font-size:14px}
-.row button{min-width:52px;min-height:48px;font-size:15px;padding:0 4px}
+.row button{min-width:64px;min-height:48px;font-size:17px;padding:0 4px}
 .row .inc{color:var(--accent);font-weight:700}
-.row .del{color:#ff9d9a;background:#45201f;border-color:#6e3330;margin-left:10px}
+.row .dec{color:#ff9d9a;background:#45201f;border-color:#6e3330;font-weight:700}
 .empty{padding:16px;text-align:center;color:var(--muted)}
 .acts{display:flex;justify-content:space-between;gap:8px;padding:12px 10px}
 .hist{flex:1;font-size:14px;padding:0 8px;white-space:nowrap}
@@ -528,9 +528,8 @@ function render() {
     ? seat.lines.map((l, i) =>
         `<div class="row"><div class="nm"><div class="nn">${esc(l.name)}</div>` +
         `<div class="nq"><span class="q">×${l.qty}</span><span class="sub">${yen(l.price * l.qty)}</span>${l.at ? `<span class="tm">${hm(l.at)}</span>` : ''}</div></div>` +
-        `<button data-a="dec" data-i="${i}">−1</button>` +
         `<button class="inc" data-a="inc" data-i="${i}">＋1</button>` +
-        `<button class="del" data-a="del" data-i="${i}">削除</button></div>`).join('')
+        `<button class="dec" data-a="dec" data-i="${i}">−1</button></div>`).join('')
     : '<div class="empty">空き伝票 ― メニューをタップで1杯加算</div>';
 
   const pb = $('#payBtn');
@@ -675,6 +674,7 @@ function inc(i) {
 }
 function dec(i) {
   const ls = S.seats[S.cur].lines, l = ls[i]; if (!l) return;
+  if (tooFast('dec' + i)) return;
   l.qty--; logEv(S.cur, `${l.name} −1（計${l.qty}）`);
   say(`No.${S.cur}　${l.name} −1（計${l.qty}）`, false, 'minus');
   if (l.qty <= 0) { ls.splice(i, 1); block(); }
